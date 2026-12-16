@@ -11,7 +11,7 @@ from openpyxl import load_workbook
 GRID = [f"VSOPPM[{lo},{hi}]" for hi in (1, 2, 3, 5) for lo in (1, .75, .5, .25)]
 ORDER = ["Traditional_OPPM", "Scaled_OPPM", *GRID]
 EXAMPLES = ["Super_Trouper", "A_Love_So_Beautiful", "Cats_in_the_Cradle",
-            "Cruel_Summer", "Lady_Marmalade", "Go_West", "Take_On_Me"]
+            "Cruel_Summer", "Blue_Suede_Shoes", "Go_West", "Take_On_Me"]
 METRICS = ["Precision", "Recall", "F1-score"]
 
 
@@ -113,7 +113,12 @@ def plot(book, folder, scale=None, songs=None):
     if not artists or any(d.keys() != artists.keys() for d in data.values()):
         raise ValueError("Incomplete method matrix in Songs")
     method = representative(data, scale) if scale else saved
-    names = songs or [k for _, k in sorted(chosen)]
+    saved_names = [k for _, k in sorted(chosen)]
+    # Update only the former paper selection in older workbooks. Keep custom lists.
+    legacy = ["Lady_Marmalade" if k == "Blue_Suede_Shoes" else k for k in EXAMPLES]
+    if saved_names == legacy and "Blue_Suede_Shoes" in artists:
+        saved_names = EXAMPLES
+    names = songs or saved_names
     if not names or not set(names) <= artists.keys():
         raise ValueError("Check selected song IDs")
     folder.mkdir(parents=True, exist_ok=True)

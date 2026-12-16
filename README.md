@@ -86,6 +86,8 @@ python plot_results.py results/run01/music.xlsx --scale 0.5,3 --out results/plot
 python plot_results.py results/run01/music.xlsx results/run02/music.xlsx --out results/comparison
 ```
 
+Figure 5 uses Blue Suede Shoes (10 false positives at [0.5, 2]) in place of Lady Marmalade (56) so smaller counts remain legible. This changes only the illustrated examples. All 30 queries contribute to the pooled results. The plotting script also updates the original seven-song selection in earlier workbooks. Use `--songs` to override the selection.
+
 Both scripts accept `--songs Go_West Words` to choose examples for Figure 5. Use `--scale 0.5,3` to override the common setting for Figures 5 and 6. All settings remain in the results.
 
 ## Use a different collection
