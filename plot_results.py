@@ -1,5 +1,6 @@
 """Redraw paper figures using only the Songs sheet in each saved workbook."""
 import argparse
+import textwrap
 from pathlib import Path
 from fractions import Fraction
 import matplotlib
@@ -26,13 +27,11 @@ def total(records):
 
 
 def group(counts):
+    """Classify one pattern using its counts across the entire collection."""
     tp, fp, fn = counts
-    if tp >= fn and tp + fn:
-        if fp <= 2:
-            return "A"
-        if fp >= 7:
-            return "B"
-    return "C"
+    if tp >= fp and tp >= fn:
+        return "A"
+    return "B" if fp > fn else "C"
 
 
 def representative(data, scale=None):
@@ -56,12 +55,44 @@ def grouped(records):
         yield "Group " + name, len(items), total(items)
 
 
+@plt.rc_context({"font.family": "DejaVu Sans", "font.size": 13, "pdf.fonttype": 42})
+def draw_songs(folder, name, labels, values):
+    """Figure 6. Extend the axes for custom song selections and larger counts."""
+    n = len(labels)
+    fig, ax = plt.subplots(figsize=(max(11.6, n * 1.65), 5.35), layout="constrained")
+    colors = ["#1e90ff", "#dc143c", "#ff8c00"]
+    for i, (metric, color, series) in enumerate(zip(["TP", "FP", "FN"], colors, zip(*values))):
+        bars = ax.bar([j + (i - 1) * .25 for j in range(n)], series, .25,
+                      color=color, label=metric, edgecolor="black", linewidth=.75)
+        ax.bar_label(bars, padding=3, fontsize=13)
+    ax.set_xticks(range(n), labels, fontsize=12)
+    ax.set_xlim(-.55, n - .45)
+    peak = max(map(max, values))
+    ax.set_ylim(0, max(18, peak * 1.2))
+    if peak <= 15:
+        ax.set_yticks(range(0, 17, 4))
+    else:
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
+    ax.set_ylabel("Count", fontsize=15)
+    ax.set_axisbelow(True)
+    ax.grid(axis="y", alpha=.4)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(loc="upper left", facecolor="white", ncol=3, frameon=True,
+              edgecolor="none", framealpha=1, fontsize=14)
+    path = folder / ("Performance_Plot_" + name)
+    for ext in (".pdf", ".png"):
+        fig.savefig(path.with_suffix(ext), dpi=200)
+    plt.close(fig)
+    return path.with_suffix(".png")
+
+
 def draw(folder, name, labels, values, kind):
-    counts = kind == "songs"
+    if kind == "songs":
+        return draw_songs(folder, name, labels, values)
     scale = kind == "ranges"
-    colors = ["#1e90ff", "#dc143c", "#ff8c00"] if counts else ["#1e90ff", "#ff8c00", "#2ca02c"]
-    legend = ["TP(Correct Matches)", "FP(False Alarms)", "FN(Miss Matches)"] if counts else METRICS
-    fig, ax = plt.subplots(figsize=(max(12, len(labels)*1.95) if counts else (19 if scale else 12), 7),
+    colors = ["#1e90ff", "#ff8c00", "#2ca02c"]
+    legend = METRICS
+    fig, ax = plt.subplots(figsize=(19 if scale else 12, 7),
                            layout="constrained")
     ax.grid(color="#cccccc", linewidth=.8)
     ax.set_axisbelow(True)
@@ -70,18 +101,16 @@ def draw(folder, name, labels, values, kind):
     for i, series in enumerate(zip(*values)):
         bars = ax.bar([j+(i-1)*.25 for j in range(len(labels))], series, .25,
                       color=colors[i], label=legend[i], edgecolor="black", linewidth=1)
-        ax.bar_label(bars, labels=[str(x) if counts else f"{x:.1f}" for x in series],
+        ax.bar_label(bars, labels=[f"{x:.1f}" for x in series],
                      padding=3, fontsize=8.5 if scale else 10, weight="bold")
     ax.set_xticks(range(len(labels)), labels, rotation=45 if scale else 0,
-                  ha="right" if scale else "center", fontsize=10 if scale or counts else 14,
+                  ha="right" if scale else "center", fontsize=10 if scale else 14,
                   weight="normal" if scale else "bold")
     if scale:
         ax.set_xlabel(r"Scale Range [$K_{min}, K_{max}$]", weight="bold", fontsize=13)
     ax.tick_params(length=0)
-    ax.set_ylabel("Number of Matches" if counts else "Percentage (%)", weight="bold", fontsize=13)
-    if counts:
-        ax.yaxis.set_major_locator(MaxNLocator(integer=True))
-    ax.set_ylim(0, max(2, max(map(max, values))*1.26) if counts else 116)
+    ax.set_ylabel("Percentage (%)", weight="bold", fontsize=13)
+    ax.set_ylim(0, 116)
     ax.legend(loc="upper right", frameon=False, ncol=1, fontsize=10)
     path = folder / ("Performance_Plot_" + name)
     for ext in (".png", ".pdf"):
@@ -123,7 +152,14 @@ def plot(book, folder, scale=None, songs=None):
         raise ValueError("Check selected song IDs")
     folder.mkdir(parents=True, exist_ok=True)
     rec = data[method]
-    labels = [artists[k] + '\n"' + k.replace("_", " ") + '"' for k in names]
+    def song_label(key):
+        artist = artists[key]
+        if artist == "A Teens":
+            artist = "A*Teens"
+        title = textwrap.fill(key.replace("_", " "), width=13)
+        return artist + "\n" + title if artist else title
+
+    labels = [song_label(k) for k in names]
     groups = list(grouped(rec))
     def pct(c):
         return [100*x for x in scores(c)]
@@ -142,7 +178,7 @@ if __name__ == "__main__":
     p.add_argument("workbooks", type=Path, nargs="+")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--scale", help="Override common min,max, e.g. 0.5,3")
-    p.add_argument("--songs", nargs="+", help="Override Figure 5 query IDs")
+    p.add_argument("--songs", nargs="+", help="Override Figure 6 query IDs")
     args = p.parse_args()
     for i, book in enumerate(args.workbooks, 1):
         folder = args.out if len(args.workbooks) == 1 else args.out / f"{i:02}_{book.stem}"

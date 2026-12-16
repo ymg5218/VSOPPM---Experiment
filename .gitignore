@@ -11,6 +11,8 @@ __pycache__/
 *.pyc
 
 /results/
+/benchmark/src/results/
+/benchmark/reference/figures/
 .env
 .DS_Store
 ~$*

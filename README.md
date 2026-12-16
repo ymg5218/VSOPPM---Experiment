@@ -1,6 +1,15 @@
-# VSOPPM music experiment
+# VSOPPM experiments
 
-This repository reproduces the music experiment for *Variable-Scaled Order-Preserving Pattern Matching*. It compares Traditional OPPM, Scaled OPPM and VSOPPM on the same collection of MIDI-derived pitch sequences.
+This repository contains two experiments from *Variable-Scaled Order-Preserving Pattern Matching*.
+
+| Experiment | Data and instructions | Measurements |
+|---|---|---|
+| Time series and random strings (Figures 4–5) | [Benchmark and data sources](benchmark/README.md) | Occurrences and running time |
+| Music (Figures 6–8) | [Music experiment](#music-experiment) | Detection accuracy and boundary sensitivity |
+
+## Music experiment
+
+We compare Traditional OPPM, Scaled OPPM and VSOPPM on the same collection of MIDI-derived pitch sequences.
 
 We listened to each original song and used a characteristic melodic phrase as the pattern.
 
@@ -82,13 +91,25 @@ Scaled OPPM uses a common positive integer scale. VSOPPM tests the 16 combinatio
 - Count every unassigned detection as an FP, including partial overlaps, duplicate hits and all detections in other songs. Each unused target contributes one FN.
 - Pool counts before computing precision = TP/(TP+FP), recall = TP/(TP+FN) and F1 = 2TP/(2TP+FP+FN). A zero denominator gives zero.
 
-Figures 5 and 6 use the common VSOPPM setting with the highest pooled F1 on this collection. Ties favor the smaller upper bound, then the larger lower bound. The selected setting is a descriptive result on these data. Group A requires recall of at least 50% and at most two FPs. Group B requires recall of at least 50% and at least seven FPs. Group C contains all other pairs.
+Figures 6 and 7 use the common VSOPPM setting with the highest pooled F1 on this collection. Ties favor the smaller upper bound, then the larger lower bound. The selected setting is a descriptive result on these data.
+
+### Pattern groups in Figure 7
+
+For each method and scale range, sum TP, FP and FN over all texts for each pattern. Assign Group A first, then split the remaining patterns by the more frequent error. When FP and FN are equal and exceed TP, assign Group C.
+
+| Group | Rule | Patterns at [0.5, 2] | TP | FP | FN |
+|---|---|---:|---:|---:|---:|
+| A | TP >= FP and TP >= FN | 16 | 94 | 9 | 32 |
+| B | Outside A and FP > FN | 7 | 10 | 203 | 16 |
+| C | Outside A and FN >= FP | 7 | 8 | 2 | 31 |
+
+These counts describe VSOPPM on the paper dataset. Figure 7 uses pooled counts within each group to compute precision, recall and F1. An empty group has zero scores. When redrawing an older workbook, the plotter recomputes membership from the counts in Songs and leaves the workbook unchanged.
 
 ## Outputs
 
 | File under the run directory | Contents |
 |---|---|
-| `music.xlsx` | Search metrics, Figures 5–7, groups, query results, candidate counts, input profiles, targets and individual records |
+| `music.xlsx` | Search metrics, paper Figures 6–8 (labeled 5–7 in the workbook), groups, query results, candidate counts, input profiles, targets and individual records |
 | `overall.csv` | Counts, rates and candidate statistics for each method |
 | `sensitivity.csv` | Pooled counts and rates by method and signed shift per end |
 | `by_pattern.csv` | Each query pooled across all texts |
@@ -109,9 +130,9 @@ python plot_results.py results/run01/music.xlsx --scale 0.5,3 --out results/plot
 python plot_results.py results/run01/music.xlsx results/run02/music.xlsx --out results/comparison
 ```
 
-Figure 5 uses Blue Suede Shoes (10 false positives at [0.5, 2]) in place of Lady Marmalade (56) so smaller counts remain legible. This changes only the illustrated examples. All 30 queries contribute to the pooled results. The plotting script also updates the original seven-song selection in earlier workbooks. Use `--songs` to override the selection.
+Figure 6 uses Blue Suede Shoes (10 false positives at [0.5, 2]) in place of Lady Marmalade (56) so smaller counts remain legible. This changes only the illustrated examples. All 30 queries contribute to the pooled results. The plotting script also updates the original seven-song selection in earlier workbooks. Use `--songs` to override the selection.
 
-Both scripts accept `--songs Go_West Words` to choose examples for Figure 5. Use `--scale 0.5,3` to override the common setting for Figures 5 and 6. All settings remain in the results.
+Both scripts accept `--songs Go_West Words` to choose examples for Figure 6. Use `--scale 0.5,3` to override the common setting for Figures 6 and 7. All settings remain in the results.
 
 ## Use a different collection
 

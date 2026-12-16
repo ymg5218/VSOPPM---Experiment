@@ -220,7 +220,7 @@ def report(out, patterns, texts, labels, artists, args, boundary_results):
             ("Selected by the user." if args.scale else "Selected by pooled F1 on this collection."),
             "Songs includes false alarms from every text. Pairs isolates each individual search.",
             "Precision and F1 are zero when there are no detections. Figures show a snapshot of this run.",
-            "Group A   Recall ≥ 50% and FP ≤ 2.   Group B   Recall ≥ 50% and FP ≥ 7.   Group C   All others."], 25):
+            "Group A if TP >= FP and TP >= FN. Otherwise, Group B if FP > FN and Group C if FN >= FP."], 25):
         summary.merge_cells(f"A{i}:H{i}")
         summary[f"A{i}"] = text
         summary.row_dimensions[i].height = 20
