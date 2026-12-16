@@ -93,9 +93,11 @@ private:
 
       size_t rank_for_lmin = ost.rank({current_val, -1});
       if (rank_for_lmin < ost.size()) {
-        const auto *lmin_node = ost.select(rank_for_lmin);
-        if (lmin_node)
-          pattern_LMin[i] = lmin_node->second;
+        // Find the smallest eligible value, then its rightmost previous index.
+        // Every stored index is less than i, so (value, i) follows all ties.
+        const T &value = ost.select(rank_for_lmin)->first;
+        const size_t past_ties = ost.rank({value, i});
+        pattern_LMin[i] = ost.select(past_ties - 1)->second;
       }
 
       ost.insert(current_key);
