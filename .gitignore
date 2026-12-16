@@ -1,0 +1,16 @@
+.deps/
+.venv/
+__pycache__/
+*.exe
+/search
+*.mid
+*.midi
+*.MID
+*.MIDI
+/private/
+*.pyc
+
+/results/
+.env
+.DS_Store
+~$*
