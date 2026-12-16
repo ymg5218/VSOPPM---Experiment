@@ -28,11 +28,33 @@ The reference run used Python 3.14.8, Matplotlib 3.11.2, openpyxl 3.1.5 and Pill
 | VSOPPM [0.5, 2] | 326 | 112 | 214 | 79 | 34.36% | 58.64% | 43.33% |
 | VSOPPM [0.5, 3] | 427 | 116 | 311 | 75 | 27.17% | 60.73% | 37.54% |
 
-The full reference tables contain [18 pooled results](reference/overall.csv) and [540 per-query results](reference/by_pattern.csv). To compare a new run with both tables, run the following command from the repository root.
+The reference tables contain [18 pooled results](reference/overall.csv), [540 per-query results](reference/by_pattern.csv) and [54 boundary sensitivity results](reference/sensitivity.csv). To check all three tables, use the supplied inputs and the default 0.5-second shift.
 
 ```sh
 python verify_results.py results/run01
 ```
+
+## Target boundary sensitivity (Section 4.3.3)
+
+The standard run includes the sensitivity analysis. To reproduce it explicitly, choose a fresh output directory and run
+
+```sh
+python experiment.py --boundary-shift 0.5 --out results/sensitivity01
+```
+
+The matcher runs once. For each signed shift `d` in seconds, the evaluator replaces each original closed target `[a, b]` with `[a - d, b + d]` and reassigns the same detections from scratch. The default shifts are −0.5, 0 and +0.5 seconds per end (eight samples per end at 16 Hz for the two changes). The annotations on disk stay unchanged. All methods use the same targets, full containment and one-to-one assignment. Detections in the other 99 songs remain false positives.
+
+Open **Sensitivity** in `music.xlsx` or read `sensitivity.csv`. Each of the 54 rows reports the shift, method, detection count, TP, FP, FN, precision, recall and F1 pooled over the collection. The program checks the zero-shift counts against the original search. The other sheets and figures retain the original boundaries.
+
+| Method | Shorter (−0.5 s) | Original | Longer (+0.5 s) |
+|---|---:|---:|---:|
+| Traditional OPPM | 14.15% | 15.09% | 15.09% |
+| Scaled OPPM | 14.15% | 15.09% | 15.09% |
+| VSOPPM [0.5, 2] | 40.23% | 43.33% | 44.10% |
+
+These are pooled F1-scores for the published collection. VSOPPM [0.5, 2] has the highest F1-score among all 18 settings in each column. This check measures sensitivity to endpoint placement. It cannot establish whether every phrase was annotated correctly.
+
+Use `--boundary-shift 0.25` for a quarter-second change or `--boundary-shift 0` for the original targets alone. The shift must be nonnegative and at most half the duration of the shortest target.
 
 ## Data and preprocessing
 
@@ -68,6 +90,7 @@ Figures 5 and 6 use the common VSOPPM setting with the highest pooled F1 on this
 |---|---|
 | `music.xlsx` | Search metrics, Figures 5–7, groups, query results, candidate counts, input profiles, targets and individual records |
 | `overall.csv` | Counts, rates and candidate statistics for each method |
+| `sensitivity.csv` | Pooled counts and rates by method and signed shift per end |
 | `by_pattern.csv` | Each query pooled across all texts |
 | `pairs.csv` | One row for each query, text and setting |
 | `occurrences.csv` | Inclusive detection endpoints, target assignments and decisions |

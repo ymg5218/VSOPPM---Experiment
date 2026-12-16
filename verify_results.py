@@ -1,4 +1,4 @@
-"""Check the two result tables, ignoring row order and platform line endings."""
+"""Check the three reference tables, ignoring row order and platform line endings."""
 import argparse
 import csv
 from collections import Counter
@@ -17,7 +17,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     args = parser.parse_args()
-    for filename in ("overall.csv", "by_pattern.csv"):
+    for filename in ("overall.csv", "by_pattern.csv", "sensitivity.csv"):
         header, expected = table(REFERENCE / filename)
         actual_header, actual = table(args.run / filename)
         if actual_header != header:

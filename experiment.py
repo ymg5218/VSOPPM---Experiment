@@ -5,7 +5,8 @@ import os
 import subprocess
 import sys
 import tempfile
-from collections import Counter
+from collections import Counter, defaultdict
+from fractions import Fraction
 from pathlib import Path
 from statistics import median
 
@@ -18,7 +19,7 @@ from plot_results import GRID, ORDER, METRICS, EXAMPLES, scores, total, group, g
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 from run import read_sequence, rows, digest
-from evaluate import evaluate, read_intervals, HZ, METHODS
+from evaluate import evaluate, read_intervals, classify, HZ, METHODS
 
 
 def load_inputs(args):
@@ -55,6 +56,37 @@ def features(x):
     return [len(x), len(set(x)), cusps, signs.count(0) / max(1, len(signs))]
 
 
+def target_variants(labels, shift):
+    """Shift each endpoint in seconds, retaining exact sample coordinates."""
+    if shift < 0:
+        raise ValueError("--boundary-shift must be nonnegative")
+    for key, targets in labels.items():
+        if any(b - a < 2 * shift * HZ for a, b in targets):
+            raise ValueError(f"{key}: target too short. Reduce --boundary-shift or use 0.")
+    return {delta: {k: [(a - delta * HZ, b + delta * HZ) for a, b in targets]
+                    for k, targets in labels.items()}
+            for delta in sorted({-shift, Fraction(0), shift})}
+
+
+def sensitivity(out, variants):
+    """Reassign paired detections from scratch. All other detections remain FP."""
+    paired = defaultdict(list)
+    detections = Counter()
+    with (out / "occurrences.csv").open(encoding="utf8", newline="") as f:
+        for row in csv.DictReader(f):
+            m, k = row["method"], row["pattern"]
+            detections[m] += 1
+            if k == row["song"]:
+                paired[m, k].append((int(row["start_sample"]), int(row["end_sample"])))
+    results = []
+    for delta, labels in variants.items():
+        n = sum(map(len, labels.values()))
+        for m in ORDER:
+            tp = sum(classify(paired[m, k], targets)[2]["TP"] for k, targets in labels.items())
+            results.append((float(delta), m, (tp, detections[m] - tp, n - tp)))
+    return results
+
+
 def run(args):
     out = args.out
     if args.scale:
@@ -62,6 +94,7 @@ def run(args):
     if out.exists():
         raise FileExistsError(f"Choose a new --out directory: {out}")
     patterns, texts, labels, artists = load_inputs(args)
+    variants = target_variants(labels, args.boundary_shift)
     if args.songs and (len(set(args.songs)) != len(args.songs) or not set(args.songs) <= patterns.keys()):
         raise ValueError("Check --songs")
     print(f"{len(patterns)} patterns x {len(texts)} texts x {len(METHODS)} settings", flush=True)
@@ -72,7 +105,7 @@ def run(args):
             subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O2", "-DNDEBUG",
                             str(ROOT / "src/search.cpp"), "-o", str(binary)], check=True)
         evaluate(binary, patterns, texts, labels, out)
-    report(out, patterns, texts, labels, artists, args)
+    report(out, patterns, texts, labels, artists, args, sensitivity(out, variants))
 
 
 def parser():
@@ -82,6 +115,8 @@ def parser():
     p.add_argument("--covers", type=Path, help="Optional CSV with id,pattern and optional midi or artist")
     p.add_argument("--binary", type=Path, help="Reuse a compatible search executable")
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--boundary-shift", type=Fraction, default=Fraction(1, 2),
+                   help="Seconds to shorten and extend each end (default 0.5, 0 for baseline only)")
     p.add_argument("--scale", help="Common min,max for Figures 5 and 6 (default: best pooled F1)")
     p.add_argument("--songs", nargs="+", help="Figure 5 query IDs")
     return p
@@ -139,7 +174,7 @@ def table(wb, name, title, note, headers, records, percent=(), highlight=None, f
     return ws
 
 
-def report(out, patterns, texts, labels, artists, args):
+def report(out, patterns, texts, labels, artists, args, boundary_results):
     data = {m: {} for m in ORDER}
     workload = {}
     for r in rows(out / "by_pattern.csv"):
@@ -163,6 +198,16 @@ def report(out, patterns, texts, labels, artists, args):
     def metrics(c):
         return [sum(c[:2]), *c, *scores(c)]
 
+    with (out / "sensitivity.csv").open("w", encoding="utf8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["shift_s", "method", "occurrences", "TP", "FP", "FN",
+                         "precision_pct", "recall_pct", "F1_pct"])
+        for delta, m, counts in boundary_results:
+            if delta == 0 and counts != pooled[m]:
+                raise ValueError(f"Boundary baseline mismatch for {m}")
+            writer.writerow([delta, m, sum(counts[:2]), *counts,
+                             *(round(100 * x, 6) for x in scores(counts))])
+
     description = (f"{len(patterns)} queries  /  {len(texts)} independent songs  /  "
                    f"{sum(map(len, labels.values()))} targets  /  {HZ} Hz")
     summary = table(wb, "Search", "Music search   |   Micro-averaged results", main,
@@ -181,6 +226,11 @@ def report(out, patterns, texts, labels, artists, args):
         summary.row_dimensions[i].height = 20
     for n in range(5, 8):
         wb.create_sheet(f"Figure {n}")
+    table(wb, "Sensitivity", "Target boundary sensitivity",
+          "Shift per end in seconds. Negative shortens, zero preserves and positive extends each target.",
+          ["Shift (s)", "Method", *fields],
+          [[delta, m, *metrics(c)] for delta, m, c in boundary_results],
+          METRICS, lambda row: row[1] == main, freeze="C5")
     groups = [[m, g, n, *metrics(v)] for m in [main]+[x for x in ORDER if x != main]
               for g, n, v in grouped(data[m])]
     table(wb, "Groups", "Group results   |   Pooled counts within each setting",
@@ -289,6 +339,10 @@ def report(out, patterns, texts, labels, artists, args):
     print("Pooled results")
     for m in ORDER:
         print(m, pooled[m], "F1", format(scores(pooled[m])[2], ".2%"))
+    print("Boundary sensitivity (shift per end in seconds, pooled F1)")
+    for delta, m, counts in boundary_results:
+        if m in ("Traditional_OPPM", "Scaled_OPPM", main):
+            print(f"{delta:+g}  {m}  {scores(counts)[2]:.2%}")
     print("Saved", book)
 
 
