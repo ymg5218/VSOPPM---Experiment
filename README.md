@@ -4,8 +4,40 @@ This repository contains two experiments from *Variable-Scaled Order-Preserving 
 
 | Experiment | Data and instructions | Measurements |
 |---|---|---|
-| Time series and random strings (Figures 4–5) | [Benchmark and data sources](benchmark/README.md) | Occurrences and running time |
+| Time series and random strings (Figures 4–5) | [Datasets and benchmark](#time-series-and-random-strings) | Occurrences and running time |
 | Music (Figures 6–8) | [Music experiment](#music-experiment) | Detection accuracy and boundary sensitivity |
+
+## Time series and random strings
+
+We compare OPPM, Scaled OPPM and VSOPPM on seven texts. Each text has 1,000 patterns of each length 5, 7, 9 and 11, giving 28,000 pattern–text pairs.
+
+| Dataset | Text length | Measurements or alphabet | Source |
+|---|---:|---|---|
+| [DowJones](benchmark/data/OMPM_DowJones_input/) | 38,613 | Daily closing values of the Dow Jones Average | [MeasuringWorth](https://www.measuringworth.com/datasets/DJA/index.php) |
+| [PM2.5](benchmark/data/OMPM_PM2.5_input/) | 41,757 | Hourly PM2.5 concentrations in Beijing | [UCI Machine Learning Repository](https://doi.org/10.24432/C5JS49) |
+| [Power](benchmark/data/OMPM_Power_input/) | 2,049,280 | Minute-averaged household active power | [UCI Machine Learning Repository](https://doi.org/10.24432/C58K54) |
+| [Random](benchmark/data/OMPM_Random_input/) | 1,000,000 each | Four strings with alphabet sizes 2, 4, 26 and 2³⁰ | Provided by another researcher |
+
+Use the stored random strings and patterns for repeat runs. The generator and seed are unavailable. See the [benchmark guide](benchmark/README.md) for data preparation, usage terms and file formats.
+
+### Reproduce Figures 4 and 5
+
+Run these commands from the repository root with Python 3.11 or later to plot the [reference results](benchmark/reference/summary.csv) without repeating the searches.
+
+```sh
+python -m pip install -r requirements.txt
+python benchmark/src/plot_paper.py benchmark/reference/summary.csv --out results/benchmark_figures
+```
+
+### Run the benchmark
+
+With a C++17 compiler (`g++`) on the system path, run the [benchmark driver](benchmark/src/run.py) with the paper's settings.
+
+```sh
+python benchmark/src/run.py --repeats 5 --warmup 1 --no-plots
+```
+
+To plot the new measurements, replace `benchmark/reference/summary.csv` in the plotting command with the results directory printed by the driver.
 
 ## Music experiment
 
@@ -15,7 +47,7 @@ We listened to each original song and used a characteristic melodic phrase as th
 
 Each of the 30 patterns is searched independently in all 100 songs, including its paired cover, the other 29 covers and 70 background songs. The 30 paired covers contain 191 annotated intervals. The experiment evaluates 3,000 pattern–text pairs under 18 settings, yielding 54,000 results. It does not measure running time.
 
-## Quick start
+### Quick start
 
 Use Python 3.11 or later and a C++17 compiler. Run these commands from the repository root in a Python environment with `g++` on the system path. Set `CXX` to another compatible compiler executable if needed.
 
@@ -28,7 +60,7 @@ The script compiles the C++ matcher in a temporary directory, reads the stored s
 
 The reference run used Python 3.14.8, Matplotlib 3.11.2, openpyxl 3.1.5 and Pillow 12.3.0 on Windows.
 
-## Reference results
+### Reference results
 
 | Method | Detections | TP | FP | FN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -43,7 +75,7 @@ The reference tables contain [18 pooled results](reference/overall.csv), [540 pe
 python verify_results.py results/run01
 ```
 
-## Target boundary sensitivity (Section 4.3.3)
+### Target boundary sensitivity (Section 4.3.3)
 
 The standard run includes the sensitivity analysis. To reproduce it explicitly, choose a fresh output directory and run
 
@@ -65,7 +97,7 @@ These are pooled F1-scores for the published collection. VSOPPM [0.5, 2] has the
 
 Use `--boundary-shift 0.25` for a quarter-second change or `--boundary-shift 0` for the original targets alone. The shift must be nonnegative and at most half the duration of the shortest target.
 
-## Data and preprocessing
+### Data and preprocessing
 
 | Path | Contents |
 |---|---|
@@ -82,7 +114,7 @@ The sequences were derived from Colin Raffel's [Lakh MIDI Dataset v0.1](https://
 
 Each recording uses a single non-drum instrument, indexed from zero in `pretty_midi`. At 16 Hz, each sample stores the MIDI pitch with the highest piano-roll velocity. Ties favor the lower pitch. Zero denotes silence. Rests of at most 12 samples are filled with the preceding pitch. A nonzero pitch lasting at most two samples (0.125 seconds) is then merged into the preceding adjacent note if one exists. This preserves the total length. The same procedure applies to all full tracks before cropping each pattern to its half-open sample range `[start, stop)`. The matcher reads the resulting files directly.
 
-## Evaluation
+### Evaluation
 
 Scaled OPPM uses a common positive integer scale. VSOPPM tests the 16 combinations of lower bounds **0.25, 0.5, 0.75, 1** and upper bounds **1, 2, 3, 5**.
 
@@ -93,7 +125,7 @@ Scaled OPPM uses a common positive integer scale. VSOPPM tests the 16 combinatio
 
 Figures 6 and 7 use the common VSOPPM setting with the highest pooled F1 on this collection. Ties favor the smaller upper bound, then the larger lower bound. The selected setting is a descriptive result on these data.
 
-### Pattern groups in Figure 7
+#### Pattern groups in Figure 7
 
 For each method and scale range, sum TP, FP and FN over all texts for each pattern. Assign Group A first, then split the remaining patterns by the more frequent error. When FP and FN are equal and exceed TP, assign Group C.
 
@@ -105,7 +137,7 @@ For each method and scale range, sum TP, FP and FN over all texts for each patte
 
 These counts describe VSOPPM on the paper dataset. Figure 7 uses pooled counts within each group to compute precision, recall and F1. An empty group has zero scores. When redrawing an older workbook, the plotter recomputes membership from the counts in Songs and leaves the workbook unchanged.
 
-## Outputs
+### Outputs
 
 | File under the run directory | Contents |
 |---|---|
@@ -120,7 +152,7 @@ These counts describe VSOPPM on the paper dataset. Figure 7 uses pooled counts w
 
 In the workbook, **Songs** separates false positives on the paired cover, other covers and background songs. **Pairs** gives results for individual texts. The workbook stores a snapshot of the run. Each detail sheet can hold up to 1,048,572 data rows.
 
-### Redraw figures from Excel
+#### Redraw figures from Excel
 
 The plotting script reads the **Songs** worksheet and the common setting in **Search!B2**. It can process multiple workbooks without running the matcher.
 
@@ -134,7 +166,7 @@ Figure 6 uses Blue Suede Shoes (10 false positives at [0.5, 2]) in place of Lady
 
 Both scripts accept `--songs Go_West Words` to choose examples for Figure 6. Use `--scale 0.5,3` to override the common setting for Figures 6 and 7. All settings remain in the results.
 
-## Use a different collection
+### Use a different collection
 
 ```sh
 python experiment.py --texts data/texts --patterns data/patterns --intervals data/intervals --out results/run02
@@ -144,7 +176,7 @@ Store each sequence as whitespace-separated integers from 0 to 127. For each que
 
 For different pattern filenames use `--covers data/covers.csv` with columns `id,pattern` and optional `artist` or `midi`. A sibling `covers.csv` is detected automatically when the pattern directory is named `patterns`. The IDs must match the annotation filenames. Files outside this mapping are ignored in the pattern directory.
 
-## Tests and optional MIDI preparation
+### Tests and optional MIDI preparation
 
 The tests check the supplied collection, scoring rules and matcher behavior. Build a local test executable first. On Windows, g++ adds the .exe extension.
 
